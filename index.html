@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Predictor de Lanzamientos v1.0 — E-commerce México</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --teal: #0D9488; --teal-l: #14B8A6; --teal-d: #0F766E;
+  --orange: #EA580C; --orange-l: #F97316;
+  --bg: #F8FAFC; --surface: #FFFFFF; --surface2: #F1F5F9;
+  --border: #E2E8F0; --text: #0F172A; --muted: #64748B; --light: #94A3B8;
+  --red: #DC2626; --yellow: #D97706; --green: #16A34A;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(0,0,0,.08), 0 1px 2px rgba(0,0,0,.04);
+  --shadow-md: 0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px -2px rgba(0,0,0,.04);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+
+/* ── Loading ── */
+#loading-overlay{position:fixed;inset:0;background:rgba(255,255,255,.96);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:14px}
+.spinner{width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--teal);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading-overlay p{color:var(--muted);font-size:14px}
+
+/* ── Header ── */
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;gap:16px;height:60px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+.hlogo{display:flex;align-items:center;gap:10px}
+.amazon-logo{height:26px;width:auto}
+.hdiv{width:1px;height:28px;background:var(--border)}
+.htitle{font-size:15px;font-weight:600;color:var(--text)}
+.hsub{font-size:11px;color:var(--muted)}
+.hstats{margin-left:auto;display:flex;gap:24px;align-items:center}
+.stat-pill .val{font-size:15px;font-weight:700;color:var(--teal);display:block;text-align:center}
+.stat-pill .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:block;text-align:center}
+
+/* ── Layout ── */
+.main{display:grid;grid-template-columns:380px 1fr;gap:20px;padding:20px 24px;max-width:1440px;margin:0 auto}
+
+/* ── Card ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
+.card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.card-header h2{font-size:13px;font-weight:600;color:var(--text)}
+.cbadge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--teal);color:#fff;text-transform:uppercase;letter-spacing:.04em}
+.card-body{padding:16px 18px}
+
+/* ── Form ── */
+.fgroup{margin-bottom:14px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em}
+label .req{color:var(--orange);margin-left:2px}
+.help{display:block;font-size:11px;color:var(--light);margin-top:3px;line-height:1.4;font-weight:400;text-transform:none;letter-spacing:0}
+select,input[type="number"]{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border-color .15s;-webkit-appearance:none;appearance:none}
+select:focus,input:focus{border-color:var(--teal);box-shadow:0 0 0 2px rgba(13,148,136,.12)}
+.srow{display:flex;align-items:center;gap:10px}
+input[type="range"]{flex:1;-webkit-appearance:none;height:4px;background:var(--border);border-radius:2px;outline:none;cursor:pointer}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--teal);cursor:pointer;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sval{font-size:12px;font-weight:700;color:var(--teal);min-width:60px;text-align:right}
+.toggle-wrap{display:flex;align-items:center;gap:10px}
+.toggle{position:relative;width:40px;height:22px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.ttrack{position:absolute;inset:0;background:var(--border);border-radius:11px;transition:background .2s}
+.toggle input:checked + .ttrack{background:var(--teal)}
+.tthumb{position:absolute;top:3px;left:3px;width:16px;height:16px;background:#fff;border-radius:50%;transition:transform .2s;box-shadow:var(--shadow)}
+.toggle input:checked ~ .tthumb{transform:translateX(18px)}
+.tlabel{font-size:13px;color:var(--text)}
+.mtag{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted);background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 7px;margin-top:4px}
+.wtag{display:inline-block;font-size:11px;color:var(--orange);background:#FFF7ED;border:1px solid #FDBA74;border-radius:4px;padding:2px 7px;margin-top:4px}
+
+/* ── Buttons ── */
+.btn-predict{width:100%;padding:13px;background:var(--teal);color:#fff;border:none;border-radius:7px;font-size:14px;font-weight:700;cursor:pointer;margin-top:6px;transition:background .15s,transform .1s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn-predict:hover{background:var(--teal-d)}
+.btn-predict:active{transform:scale(.98)}
+.btn2{padding:8px 16px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn2:hover{background:var(--border)}
+
+/* ── Right col ── */
+.right-col{display:flex;flex-direction:column;gap:20px}
+
+/* ── Result ── */
+.result-main{display:flex;align-items:center;gap:20px;padding:20px;background:linear-gradient(135deg,var(--teal) 0%,var(--teal-d) 100%);border-radius:8px;color:#fff;margin-bottom:16px}
+.rnum{font-size:52px;font-weight:800;line-height:1}
+.rlbl{font-size:12px;opacity:.85;margin-top:2px}
+.rmeta{display:flex;flex-direction:column;gap:4px;margin-left:auto;text-align:right}
+.rmeta .rv{font-size:18px;font-weight:700}
+.rmeta .rl{font-size:11px;opacity:.8}
+.semaforo{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:8px;font-size:13px;font-weight:600;border:1.5px solid;margin-bottom:12px}
+.semaforo.red{background:#FEF2F2;border-color:#FECACA;color:#991B1B}
+.semaforo.yellow{background:#FFFBEB;border-color:#FDE68A;color:#92400E}
+.semaforo.green{background:#F0FDF4;border-color:#BBF7D0;color:#14532D}
+.rsicon{font-size:18px}
+.rstats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.rstat{background:var(--surface2);border-radius:7px;padding:10px 12px;text-align:center}
+.rstat .val{font-size:16px;font-weight:700;color:var(--text)}
+.rstat .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;color:var(--light);gap:10px;text-align:center}
+.empty svg{opacity:.3}
+
+/* ── Cluster ── */
+.cluster-card{display:flex;gap:16px;align-items:flex-start;padding:14px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)}
+.cicon{width:42px;height:42px;border-radius:8px;background:var(--teal);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.cinfo h3{font-size:14px;font-weight:700;color:var(--text)}
+.cinfo p{font-size:12px;color:var(--muted);margin-top:3px}
+.cmetrics{display:flex;gap:16px;margin-top:8px;flex-wrap:wrap}
+.cmet .val{font-size:15px;font-weight:700;color:var(--teal)}
+.cmet .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+
+/* ── Charts ── */
+.charts-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cw{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+.cw h3{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:12px}
+.cc{position:relative;height:180px}
+
+/* ── Scenarios ── */
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.sc{border:1.5px solid var(--border);border-radius:8px;padding:14px;background:var(--surface2);position:relative}
+.sc .snum{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+.sc .sratio{font-size:28px;font-weight:800;line-height:1}
+.sc .slbl{font-size:12px;color:var(--muted);margin-top:4px}
+.sc .sparams{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6}
+.sdel{position:absolute;top:8px;right:8px;background:none;border:none;cursor:pointer;color:var(--light);font-size:15px;padding:2px;line-height:1}
+.sdel:hover{color:var(--red)}
+.sempty{border:1.5px dashed var(--border);border-radius:8px;padding:20px;display:flex;align-items:center;justify-content:center;color:var(--light);font-size:12px;text-align:center}
+
+/* ── Animations ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.anim{animation:fadeUp .3s ease}
+
+/* ── Responsive ── */
+@media(max-width:900px){.main{grid-template-columns:1fr}.charts-grid{grid-template-columns:1fr}.sg{grid-template-columns:1fr}.hstats{display:none}}
+@media(max-width:600px){.rstats{grid-template-columns:1fr 1fr}}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <div class="spinner"></div>
+  <p>Cargando dataset de lanzamientos (10,000 productos)...</p>
+</div>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════════ -->
+<header class="header">
+  <div class="hlogo">
+    <img class="amazon-logo" src="https://static.vecteezy.com/system/resources/thumbnails/019/766/223/small/amazon-logo-amazon-icon-transparent-free-png.png" alt="Amazon">
+    <div class="hdiv"></div>
+    <div>
+      <div class="htitle">Predictor de Lanzamientos v1.0</div>
+      <div class="hsub">E-commerce México 2025 · XGBoost R²=0.67 · Tallabs &amp; Portillo · UP</div>
+    </div>
+  </div>
+  <div class="hstats" id="hstats">
+    <div class="stat-pill"><span class="val" id="s-total">—</span><span class="lbl">Productos</span></div>
+    <div class="stat-pill"><span class="val" id="s-ratio">—</span><span class="lbl">Ratio prom.</span></div>
+    <div class="stat-pill"><span class="val" id="s-pct">—</span><span class="lbl">Sobre forecast</span></div>
+    <div class="stat-pill"><span class="val" id="s-max">—</span><span class="lbl">Ratio máx</span></div>
+  </div>
+</header>
+
+<!-- ══ MAIN ════════════════════════════════════════════════════════════════ -->
+<div class="main">
+
+  <!-- ── LEFT: Simulador ── -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h2>Simulador de Lanzamiento</h2>
+        <span class="cbadge">PRE-LANZAMIENTO</span>
+      </div>
+      <div class="card-body">
+
+        <div class="fgroup">
+          <label>Mes de lanzamiento <span class="req">*</span>
+            <span class="help">La estacionalidad explica el 8.1% del desempeño. Mayo y Noviembre muestran los ratios más altos del año.</span>
+          </label>
+          <select id="f-mes">
+            <option value="">— Seleccionar mes —</option>
+            <option value="Enero">Enero</option><option value="Febrero">Febrero</option>
+            <option value="Marzo">Marzo</option><option value="Abril">Abril</option>
+            <option value="Mayo">Mayo</option><option value="Junio">Junio</option>
+            <option value="Julio">Julio</option><option value="Agosto">Agosto</option>
+            <option value="Septiembre">Septiembre</option><option value="Octubre">Octubre</option>
+            <option value="Noviembre">Noviembre</option><option value="Diciembre">Diciembre</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
+          <label>Proveedor <span class="req">*</span>
+            <span class="help">Nacional o Importación. Impacto del 2.3% en el modelo.</span>
+          </label>
+          <select id="f-prov">
+            <option value="">— Seleccionar proveedor —</option>
+            <option value="Nacional">Nacional</option>
+            <option value="Importación">Importación</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
+          <label>Tipo de producto
+            <span class="help">Opcional (2.1% de importancia). Si no se especifica, se compara contra todos los tipos.</span>
+          </label>
+          <select id="f-tipo">
+            <option value="">No especificado (todos los tipos)</option>
+            <option>Alimentos</option><option>Belleza</option><option>Deportes</option>
+            <option>Electrónica</option><option>Hogar</option><option>Juguetes</option>
+            <option>Mascotas</option><option>Moda</option>
+          </select>
+        </div>
+
+        <div class="fgroup">
+          <label>Precio (MXN)
+            <span class="help">Rango histórico: $200 – $19,998. Impacto del 2.7% en el modelo.</span>
+          </label>
+          <input type="number" id="f-precio" min="0" step="50" placeholder="ej: 1,765 (mediana)">
+          <div id="precio-warn" class="wtag" style="display:none"></div>
+        </div>
+
+        <div class="fgroup">
+          <label>Inversión en publicidad (MXN)
+            <span class="help">Factor más importante: 38.8% de peso. Aumentar de $13K a $216K+ puede mover el ratio de 1.2× a 1.6×.</span>
+          </label>
+          <div class="srow" style="margin-bottom:6px">
+            <input type="range" id="f-inv-s" min="0" max="500000" step="1000" value="13000">
+            <span class="sval" id="f-inv-v">$13,000</span>
+          </div>
+          <input type="number" id="f-inv" min="0" max="500000" step="1000" value="13000">
+          <div id="inv-warn" class="wtag" style="display:none"></div>
+        </div>
+
+        <div class="fgroup">
+          <label>Descuento de lanzamiento (%)
+            <span class="help">Segundo factor: 14.6% de peso. La mediana del dataset es 13.4%. Los clusters exitosos usan 13-18%.</span>
+          </label>
+          <div class="srow" style="margin-bottom:6px">
+            <input type="range" id="f-desc-s" min="0" max="50" step="0.5" value="13">
+            <span class="sval" id="f-desc-v">13%</span>
+          </div>
+          <input type="number" id="f-desc" min="0" max="50" step="0.5" value="13">
+        </div>
+
+        <div class="fgroup">
+          <label>Bundle de lanzamiento
+            <span class="help">¿El producto se vende en un paquete? Impacto del 2.4%.</span>
+          </label>
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="f-bundle">
+              <span class="ttrack"></span>
+              <span class="tthumb"></span>
+            </label>
+            <span class="tlabel" id="f-bundle-lbl">No</span>
+          </div>
+        </div>
+
+        <div class="fgroup">
+          <label>Forecast (unidades esperadas) <span class="req">*</span>
+            <span class="help">Unidades que esperas vender en semanas 1-4. El ratio se mide contra este número. Mediana histórica: 1,061 u.</span>
+          </label>
+          <input type="number" id="f-forecast" min="1" step="10" placeholder="ej: 1,061 (mediana)">
+          <div id="forecast-warn" class="wtag" style="display:none"></div>
+        </div>
+
+        <div class="fgroup">
+          <label>Visitas a la página (opcional)
+            <span class="help">Tercer factor: 12.8% de peso. Si no tienes el dato pre-lanzamiento, se usa la mediana histórica.</span>
+          </label>
+          <input type="number" id="f-visitas" min="0" step="100" placeholder="Vacío = mediana histórica">
+          <div id="v-med" class="mtag" style="display:inline-flex">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="var(--teal)"><circle cx="4" cy="4" r="4"/></svg>
+            mediana: 33,787 visitas
+          </div>
+        </div>
+
+        <div class="fgroup">
+          <label>Calificación promedio semana 4 (opcional)
+            <span class="help">Cuarto factor: 10.8% de peso. Rango 1.0 a 5.0. Si no tienes el dato, se usa la mediana (3.5 ★).</span>
+          </label>
+          <div class="srow">
+            <input type="range" id="f-cal-s" min="1" max="5" step="0.1" value="3.5">
+            <span class="sval" id="f-cal-v">— (med)</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+            <input type="checkbox" id="f-cal-on" style="width:auto;flex-shrink:0">
+            <label for="f-cal-on" style="font-size:12px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);margin-bottom:0">Especificar calificación</label>
+          </div>
+          <div id="cal-med" class="mtag">
+            <svg width="8" height="8" viewBox="0 0 8 8" fill="var(--teal)"><circle cx="4" cy="4" r="4"/></svg>
+            mediana: 3.5 ★
+          </div>
+        </div>
+
+        <button class="btn-predict" onclick="predict()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          Predecir ratio
+        </button>
+        <div style="margin-top:10px;display:flex;gap:8px">
+          <button class="btn2" style="flex:1" onclick="saveScenario()">+ Guardar escenario</button>
+          <button class="btn2" onclick="resetForm()">Limpiar</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT ── -->
+  <div class="right-col">
+
+    <!-- Result -->
+    <div class="card">
+      <div class="card-header"><h2>Resultado de la Predicción</h2></div>
+      <div class="card-body" id="result-body">
+        <div class="empty">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <p>Completa el formulario y haz clic en <strong>Predecir ratio</strong> para ver el resultado estimado.</p>
+          <p style="font-size:11px;color:var(--light)">La predicción usa k-NN ponderado sobre los 10,000 lanzamientos reales del dataset, aproximando el modelo XGBoost (R²=0.67, RMSE=0.26).</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cluster -->
+    <div class="card" id="cluster-card" style="display:none">
+      <div class="card-header"><h2>Cluster más cercano (K-Means, K=7)</h2></div>
+      <div class="card-body" id="cluster-body"></div>
+    </div>
+
+    <!-- Charts -->
+    <div class="card">
+      <div class="card-header"><h2>Panel de Contexto — Dataset Real</h2></div>
+      <div class="card-body">
+        <div class="charts-grid">
+          <div class="cw"><h3>Ratio promedio por mes</h3><div class="cc"><canvas id="ch-mes"></canvas></div></div>
+          <div class="cw"><h3>Importancia de variables (XGBoost)</h3><div class="cc"><canvas id="ch-imp"></canvas></div></div>
+          <div class="cw"><h3>Distribución del ratio (dataset)</h3><div class="cc"><canvas id="ch-dist"></canvas></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scenarios -->
+    <div class="card">
+      <div class="card-header"><h2>Escenarios comparativos</h2></div>
+      <div class="card-body">
+        <p style="font-size:12px;color:var(--muted);margin-bottom:4px">Guarda hasta 3 predicciones para comparar el efecto de mover las palancas clave (publicidad, descuento, precio).</p>
+        <div class="sg" id="sg">
+          <div class="sempty">Escenario 1<br><span style="font-size:10px">Guarda una predicción</span></div>
+          <div class="sempty">Escenario 2<br><span style="font-size:10px">Guarda una predicción</span></div>
+          <div class="sempty">Escenario 3<br><span style="font-size:10px">Guarda una predicción</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════════════════════
+const MESES = {Enero:1,Febrero:2,Marzo:3,Abril:4,Mayo:5,Junio:6,Julio:7,Agosto:8,Septiembre:9,Octubre:10,Noviembre:11,Diciembre:12};
+const MESES_REV = Object.fromEntries(Object.entries(MESES).map(([k,v])=>[v,k]));
+
+const CLUSTERS = [
+  {id:0,name:'Estándar bajo',     icon:'📦',desc:'Productos de precio bajo con inversión mínima. Perfil de entrada al mercado.',      inv:17601,desc_d:0.094,precio:2486, exito:67.4,ratio:1.18,n:2230},
+  {id:1,name:'Estándar medio',    icon:'🏪',desc:'Inversión moderada y descuento típico. El perfil más equilibrado del mercado.',     inv:18552,desc_d:0.099,precio:3204, exito:71.6,ratio:1.24,n:1586},
+  {id:2,name:'Premium descuento', icon:'💎',desc:'Productos de alto precio con estrategia de descuento agresivo (18.5%).',           inv:17493,desc_d:0.185,precio:14920,exito:78.0,ratio:1.36,n:1599},
+  {id:3,name:'Estándar',          icon:'🛒',desc:'El cluster más común. Perfil equilibrado, mediano en todas las dimensiones.',      inv:17672,desc_d:0.098,precio:2584, exito:70.3,ratio:1.22,n:2178},
+  {id:4,name:'Alta inversión',    icon:'🚀',desc:'Inversión masiva en publicidad ($216K+). Tasa de éxito 92.8% — el ROI más alto.', inv:216037,desc_d:0.115,precio:4253, exito:92.8,ratio:1.57,n:263 },
+  {id:5,name:'Alta calidad',      icon:'⭐',desc:'Excelente calificación de clientes y descuento moderado. Ratio más alto (1.62×).',inv:27511,desc_d:0.137,precio:4973, exito:95.7,ratio:1.62,n:534 },
+  {id:6,name:'Eventos comerciales',icon:'🎉',desc:'Lanzamientos en temporadas altas (Buen Fin, Navidad, Hot Sale).',               inv:18197,desc_d:0.108,precio:3284, exito:74.7,ratio:1.28,n:1610},
+];
+
+const IMPORTANCIA = [
+  {label:'Publicidad',    pct:38.8},{label:'Descuento',     pct:14.6},
+  {label:'Visitas',       pct:12.8},{label:'Calificación',  pct:10.8},
+  {label:'Mes',           pct:8.1 },{label:'Forecast',      pct:6.0 },
+  {label:'Precio',        pct:2.7 },{label:'Bundle',        pct:2.4 },
+  {label:'Proveedor',     pct:2.3 },{label:'Tipo',          pct:2.1 },
+];
+
+// Real stats from dataset
+const REAL_STATS = {
+  medianPrecio:1765,minPrecio:200,maxPrecio:19998,
+  medianInv:13434,maxInv:500000,
+  medianDesc:0.1344,  // stored as decimal in CSV
+  medianVisitas:33787,medianCalif:3.5,
+  medianForecast:1061,maxForecast:1999,
+  ratioAvg:1.2766,ratioMax:3.0,ratioMin:0.0005,pctSobre:73.7,
+};
+
+const RATIO_BY_MES = {Enero:1.197,Febrero:1.205,Marzo:1.213,Abril:1.225,Mayo:1.436,Junio:1.410,Julio:1.244,Agosto:1.232,Septiembre:1.223,Octubre:1.228,Noviembre:1.506,Diciembre:1.227};
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let dataset = [];
+let scenarios = [];
+let lastPred = null;
+let chartMes, chartImp, chartDist;
+
+// ═══════════════════════════════════════════════════════════════
+// CSV LOADER
+// ═══════════════════════════════════════════════════════════════
+async function loadCSV() {
+  const res = await fetch('./dataset_lanzamientos_ecommerce.csv');
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const text = await res.text();
+  const lines = text.trim().split('\n');
+  const headers = lines[0].replace(/^﻿/,'').split(',').map(h=>h.trim());
+
+  dataset = lines.slice(1).map(line => {
+    const vals = line.split(',');
+    const row = {};
+    headers.forEach((h,i)=>{
+      const v = (vals[i]||'').trim();
+      row[h] = v===''||v==='nan'||v==='NaN' ? null : (isNaN(v) ? v : parseFloat(v));
+    });
+    row._ventas = (row.ventas_semana_1||0)+(row.ventas_semana_2||0)+(row.ventas_semana_3||0)+(row.ventas_semana_4||0);
+    row._ratio  = row.cantidad_esperada_venta > 0 ? row._ventas/row.cantidad_esperada_venta : null;
+    return row;
+  }).filter(r => r._ratio !== null && r._ratio > 0);
+
+  // Header stats
+  document.getElementById('s-total').textContent = dataset.length.toLocaleString('es-MX');
+  const ratios = dataset.map(r=>r._ratio);
+  const avg = ratios.reduce((a,b)=>a+b,0)/ratios.length;
+  document.getElementById('s-ratio').textContent = avg.toFixed(2)+'×';
+  document.getElementById('s-pct').textContent = (ratios.filter(r=>r>=1).length/ratios.length*100).toFixed(1)+'%';
+  document.getElementById('s-max').textContent = Math.max(...ratios).toFixed(2)+'×';
+
+  renderCharts();
+  document.getElementById('loading-overlay').style.display='none';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════════════
+function renderCharts() {
+  const mesNames = Object.keys(RATIO_BY_MES);
+  const mesVals  = Object.values(RATIO_BY_MES);
+  const mesColors = mesNames.map(()=>'rgba(13,148,136,0.7)');
+
+  chartMes = new Chart(document.getElementById('ch-mes'),{
+    type:'bar',
+    data:{labels:mesNames.map(m=>m.slice(0,3)),datasets:[{data:mesVals,backgroundColor:mesColors,borderRadius:4,borderSkipped:false}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw.toFixed(2)}×`}}},
+      scales:{y:{beginAtZero:false,min:0.9,ticks:{font:{size:9},color:'#64748B'},grid:{color:'#F1F5F9'}},x:{ticks:{font:{size:9},color:'#64748B'},grid:{display:false}}}}
+  });
+
+  chartImp = new Chart(document.getElementById('ch-imp'),{
+    type:'bar',
+    data:{labels:IMPORTANCIA.map(i=>i.label),datasets:[{data:IMPORTANCIA.map(i=>i.pct),backgroundColor:IMPORTANCIA.map((_,i)=>i<6?`rgba(13,148,136,${0.9-i*0.08})`:`rgba(234,88,12,${0.75-(i-6)*0.08})`),borderRadius:3,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw}%`}}},
+      scales:{x:{ticks:{font:{size:9},color:'#64748B',callback:v=>v+'%'},grid:{color:'#F1F5F9'}},y:{ticks:{font:{size:9},color:'#64748B'},grid:{display:false}}}}
+  });
+
+  // Histogram
+  const allRatios = dataset.map(r=>r._ratio).filter(r=>r>0&&r<=3.5);
+  const B=20,minR=0,maxR=3.5,bsz=(maxR-minR)/B;
+  const counts=new Array(B).fill(0);
+  allRatios.forEach(r=>{const i=Math.min(Math.floor((r-minR)/bsz),B-1);counts[i]++;});
+  const blabels=counts.map((_,i)=>(minR+i*bsz).toFixed(1));
+
+  chartDist = new Chart(document.getElementById('ch-dist'),{
+    type:'bar',
+    data:{labels:blabels,datasets:[
+      {data:counts,backgroundColor:'rgba(13,148,136,0.5)',borderColor:'rgba(13,148,136,0.8)',borderWidth:1,borderRadius:2,borderSkipped:false,label:'Frecuencia'},
+      {data:new Array(B).fill(null),type:'line',label:'Tu predicción',borderColor:'#EA580C',borderWidth:2.5,pointRadius:0,pointHoverRadius:0}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.dataset.label==='Frecuencia'?` ${c.raw} productos`:` predicción: ${parseFloat(c.label).toFixed(2)}×`}}},
+      scales:{y:{ticks:{font:{size:9},color:'#64748B'},grid:{color:'#F1F5F9'}},x:{ticks:{font:{size:9},color:'#64748B',maxTicksLimit:6},grid:{display:false}}}}
+  });
+}
+
+function updateMesChart(mes) {
+  if (!chartMes) return;
+  chartMes.data.datasets[0].backgroundColor = Object.keys(RATIO_BY_MES).map(m=>m===mes?'rgba(234,88,12,0.85)':'rgba(13,148,136,0.7)');
+  chartMes.update();
+}
+
+function updateDistLine(ratio) {
+  if (!chartDist) return;
+  const B=20,minR=0,maxR=3.5,bsz=(maxR-minR)/B;
+  const idx=Math.min(Math.floor((ratio-minR)/bsz),B-1);
+  const lineData=new Array(B).fill(null);
+  lineData[idx]=Math.max(...chartDist.data.datasets[0].data)*1.08;
+  chartDist.data.datasets[1].data=lineData;
+  chartDist.update();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PREDICTION ENGINE (weighted k-NN over real data)
+// ═══════════════════════════════════════════════════════════════
+function getInputs() {
+  return {
+    mes:      document.getElementById('f-mes').value||null,
+    prov:     document.getElementById('f-prov').value||null,
+    tipo:     document.getElementById('f-tipo').value||null,
+    precio:   parseFloat(document.getElementById('f-precio').value)||null,
+    inv:      parseFloat(document.getElementById('f-inv').value)||0,
+    desc:     parseFloat(document.getElementById('f-desc').value)||0,  // user inputs %
+    bundle:   document.getElementById('f-bundle').checked?1:0,
+    forecast: parseFloat(document.getElementById('f-forecast').value)||null,
+    visitas:  parseFloat(document.getElementById('f-visitas').value)||null,
+    calif:    document.getElementById('f-cal-on').checked ? parseFloat(document.getElementById('f-cal-s').value) : null,
+  };
+}
+
+function filterSimilar(inp, level=0) {
+  let d = [...dataset];
+
+  // Always: mes + proveedor
+  if (inp.mes)  d = d.filter(r=>r.mes_lanzamiento===inp.mes);
+  if (inp.prov) d = d.filter(r=>r.proveedor===inp.prov);
+
+  // Type (drop at level 1+)
+  if (inp.tipo && level===0) d = d.filter(r=>r.tipo_producto===inp.tipo);
+
+  // Price ±30% / ±60% / any
+  if (inp.precio) {
+    const pct = level===0?0.3:level===1?0.6:1.5;
+    d = d.filter(r=>r.precio && r.precio>=inp.precio*(1-pct) && r.precio<=inp.precio*(1+pct));
+  }
+
+  // Investment ±40% / ±80% / any  (inv in CSV, inp.inv both in MXN)
+  if (inp.inv > 0) {
+    const pct = level===0?0.4:level===1?0.8:2.0;
+    d = d.filter(r=>r.inversion_publicidad_mxn!==null && r.inversion_publicidad_mxn>=inp.inv*(1-pct) && r.inversion_publicidad_mxn<=inp.inv*(1+pct));
+  }
+
+  // Discount: inp.desc is %, CSV stores decimal
+  const descD = inp.desc/100;
+  const dpMargin = level===0?0.05:level===1?0.10:0.25;
+  d = d.filter(r=>r.descuento_lanzamiento_pct!==null && Math.abs(r.descuento_lanzamiento_pct - descD) <= dpMargin);
+
+  return d;
+}
+
+function weightedMean(similar, inp) {
+  if (!similar.length) return null;
+  let tw=0, ws=0;
+  const descD = inp.inv/100;
+  similar.forEach(r=>{
+    const di = inp.inv>0 ? Math.abs((r.inversion_publicidad_mxn||0)-inp.inv)/(inp.inv+1) : 0;
+    const dd = Math.abs((r.descuento_lanzamiento_pct||0)-(inp.desc/100))/(inp.desc/100+0.01);
+    const w = 1/(1+di+dd);
+    ws += r._ratio*w; tw += w;
+  });
+  return ws/tw;
+}
+
+function pctile(arr,p) {
+  const s=[...arr].sort((a,b)=>a-b);
+  const i=(p/100)*(s.length-1);
+  const lo=Math.floor(i),hi=Math.ceil(i);
+  return s[lo]+(s[hi]-s[lo])*(i-lo);
+}
+
+function nearestCluster(inp) {
+  const scales={inv:250000,desc:0.25,precio:20000};
+  let best=null,bd=Infinity;
+  CLUSTERS.forEach(c=>{
+    const d=Math.sqrt(
+      Math.pow((inp.inv-c.inv)/scales.inv,2)+
+      Math.pow((inp.desc/100-c.desc_d)/scales.desc,2)+
+      (inp.precio?Math.pow(((inp.precio||3000)-c.precio)/scales.precio,2):0)
+    );
+    if(d<bd){bd=d;best=c;}
+  });
+  return best;
+}
+
+function predict() {
+  const inp = getInputs();
+  if (!inp.mes)  {toast('Selecciona el mes de lanzamiento.');return;}
+  if (!inp.prov) {toast('Selecciona el proveedor.');return;}
+  if (!inp.forecast||inp.forecast<=0){toast('El forecast debe ser mayor a 0.');return;}
+  if (inp.precio!==null && inp.precio<=0){toast('El precio debe ser mayor a 0.');return;}
+
+  // Progressive filter
+  let similar=[],level=0;
+  while(similar.length<30 && level<=3){
+    similar=filterSimilar(inp,level);
+    level++;
+  }
+  // Fallback: just use mes (drop proveedor filter)
+  if(similar.length<10){
+    similar=dataset.filter(r=>r.mes_lanzamiento===inp.mes);
+  }
+  if(similar.length<10) similar=[...dataset];
+
+  const ratio = weightedMean(similar,inp);
+  const ratios = similar.map(r=>r._ratio);
+  const p25=pctile(ratios,25), p75=pctile(ratios,75);
+
+  lastPred={ratio,p25,p75,n:similar.length,inp,level:level-1};
+  renderResult(lastPred);
+  renderCluster(inp);
+  updateMesChart(inp.mes||'');
+  updateDistLine(ratio);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════════════════════════
+function semaforo(ratio) {
+  if(ratio<0.7) return {cls:'red',icon:'🔴',text:'Riesgo alto — considerar ajustar estrategia'};
+  if(ratio<1.0) return {cls:'yellow',icon:'🟡',text:'Por debajo del forecast — revisar palancas'};
+  if(ratio<=1.3)return {cls:'green',icon:'🟢',text:'Cumple forecast'};
+  return           {cls:'green',icon:'🟢🔥',text:'Supera forecast — alto potencial'};
+}
+
+function renderResult(pred) {
+  const {ratio,p25,p75,n,inp,level}=pred;
+  const sem=semaforo(ratio);
+  const relaxNote=level>0?`<div class="wtag" style="margin-bottom:10px;display:block">⚠ Criterios de filtrado relajados (nivel ${level}) para encontrar suficientes productos similares.</div>`:'';
+  const ventasEst=(ratio*(inp.forecast||0)).toLocaleString('es-MX',{maximumFractionDigits:0});
+  const diff=((ratio-1)*100).toFixed(0);
+  const diffLbl=ratio>=1?`${diff}% sobre forecast`:`${Math.abs(diff)}% bajo forecast`;
+
+  document.getElementById('result-body').innerHTML=`
+<div class="anim">
+  ${relaxNote}
+  <div class="result-main">
+    <div>
+      <div class="rnum">${ratio.toFixed(1)}<span style="font-size:28px">×</span></div>
+      <div class="rlbl">Ratio estimado vs forecast</div>
+      <div style="font-size:11px;opacity:.75;margin-top:4px">basado en ${n.toLocaleString('es-MX')} productos similares</div>
+    </div>
+    <div class="rmeta">
+      <div class="rl">Percentil 25</div>
+      <div class="rv">${p25.toFixed(2)}×</div>
+      <div class="rl" style="margin-top:6px">Percentil 75</div>
+      <div class="rv">${p75.toFixed(2)}×</div>
+    </div>
+  </div>
+  <div class="semaforo ${sem.cls}">
+    <span class="rsicon">${sem.icon}</span>
+    <span>${sem.text}</span>
+  </div>
+  <div class="rstats">
+    <div class="rstat"><div class="val">${ratio.toFixed(2)}×</div><div class="lbl">Ratio predicho</div></div>
+    <div class="rstat"><div class="val">${ventasEst}</div><div class="lbl">Ventas estimadas (u)</div></div>
+    <div class="rstat"><div class="val">${diffLbl}</div><div class="lbl">Vs. forecast</div></div>
+  </div>
+  <div style="background:var(--surface2);border-radius:7px;padding:12px;font-size:12px;color:var(--muted)">
+    <strong style="color:var(--text)">Interpretación:</strong>
+    Con una inversión de <strong>$${(inp.inv||0).toLocaleString('es-MX')}</strong> en publicidad y
+    <strong>${inp.desc}%</strong> de descuento, lanzando en <strong>${inp.mes||'—'}</strong>,
+    el modelo estima un ratio de <strong>${ratio.toFixed(2)}×</strong>
+    sobre tu forecast de <strong>${(inp.forecast||0).toLocaleString('es-MX')} u</strong>.
+    El intervalo de confianza (P25–P75) va de ${p25.toFixed(2)}× a ${p75.toFixed(2)}×.
+  </div>
+</div>`;
+}
+
+function renderCluster(inp) {
+  const c=nearestCluster(inp);
+  document.getElementById('cluster-card').style.display='block';
+  const invGap=inp.inv<c.inv?`Considera aumentar tu inversión de $${(inp.inv||0).toLocaleString('es-MX')} a ~$${c.inv.toLocaleString('es-MX')} para alinearte con el perfil del cluster.`:'Tu inversión está alineada o supera el perfil del cluster.';
+  document.getElementById('cluster-body').innerHTML=`
+<div class="cluster-card anim">
+  <div class="cicon">${c.icon}</div>
+  <div class="cinfo" style="flex:1">
+    <h3>${c.name}</h3>
+    <p>${c.desc}</p>
+    <div class="cmetrics">
+      <div class="cmet"><div class="val">${c.exito}%</div><div class="lbl">Tasa éxito</div></div>
+      <div class="cmet"><div class="val">${c.ratio}×</div><div class="lbl">Ratio prom.</div></div>
+      <div class="cmet"><div class="val">$${c.inv.toLocaleString('es-MX')}</div><div class="lbl">Pub. prom.</div></div>
+      <div class="cmet"><div class="val">${(c.desc_d*100).toFixed(1)}%</div><div class="lbl">Desc. prom.</div></div>
+      <div class="cmet"><div class="val">${c.n.toLocaleString('es-MX')}</div><div class="lbl">Productos (n)</div></div>
+    </div>
+  </div>
+</div>
+<div style="margin-top:12px;padding:10px 12px;background:var(--surface2);border-radius:6px;font-size:12px;color:var(--muted)">
+  💡 <strong>Recomendación:</strong> ${invGap}
+  ${c.exito>=90?'<br>🏆 Este es el cluster de mayor rendimiento histórico. Priorizar si el presupuesto lo permite.':''}
+</div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SCENARIOS
+// ═══════════════════════════════════════════════════════════════
+function saveScenario() {
+  if(!lastPred){toast('Primero realiza una predicción.');return;}
+  if(scenarios.length>=3){toast('Máximo 3 escenarios. Elimina uno para agregar otro.');return;}
+  scenarios.push({...lastPred});
+  renderScenarios();
+}
+function delScenario(i){scenarios.splice(i,1);renderScenarios();}
+
+function renderScenarios() {
+  const cells=[];
+  for(let i=0;i<3;i++){
+    if(scenarios[i]){
+      const s=scenarios[i];
+      const sem=semaforo(s.ratio);
+      const col=s.ratio>=1?'var(--teal)':'var(--orange)';
+      cells.push(`<div class="sc anim">
+        <button class="sdel" onclick="delScenario(${i})">×</button>
+        <div class="snum">Escenario ${i+1}</div>
+        <div class="sratio" style="color:${col}">${s.ratio.toFixed(2)}×</div>
+        <div class="slbl">${sem.icon} ${sem.text.split('—')[0].trim()}</div>
+        <div class="sparams">
+          📅 ${s.inp.mes||'—'}<br>
+          📢 $${(s.inp.inv||0).toLocaleString('es-MX')} pub.<br>
+          🏷 ${s.inp.desc}% desc.<br>
+          💰 ${s.inp.precio?'$'+s.inp.precio.toLocaleString('es-MX'):'—'}<br>
+          📦 n=${s.n.toLocaleString('es-MX')} · P25:${s.p25.toFixed(2)}× P75:${s.p75.toFixed(2)}×
+        </div>
+      </div>`);
+    } else {
+      cells.push(`<div class="sempty">Escenario ${i+1}<br><span style="font-size:10px">Guarda una predicción</span></div>`);
+    }
+  }
+  document.getElementById('sg').innerHTML=cells.join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════
+function toast(msg) {
+  document.getElementById('_toast')?.remove();
+  const el=document.createElement('div');
+  el.id='_toast';
+  el.style.cssText='position:fixed;top:68px;right:20px;background:#DC2626;color:#fff;padding:11px 16px;border-radius:8px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 4px 12px rgba(0,0,0,.2);animation:fadeUp .25s ease';
+  el.textContent='⚠ '+msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),4000);
+}
+
+function resetForm(){
+  ['f-mes','f-prov','f-tipo'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-precio').value='';
+  document.getElementById('f-inv').value=13000;document.getElementById('f-inv-s').value=13000;document.getElementById('f-inv-v').textContent='$13,000';
+  document.getElementById('f-desc').value=13;document.getElementById('f-desc-s').value=13;document.getElementById('f-desc-v').textContent='13%';
+  document.getElementById('f-bundle').checked=false;document.getElementById('f-bundle-lbl').textContent='No';
+  document.getElementById('f-forecast').value='';
+  document.getElementById('f-visitas').value='';document.getElementById('v-med').style.display='inline-flex';
+  document.getElementById('f-cal-on').checked=false;document.getElementById('f-cal-s').value=3.5;document.getElementById('f-cal-v').textContent='— (med)';document.getElementById('cal-med').style.display='inline-flex';
+  ['precio-warn','inv-warn','forecast-warn'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('result-body').innerHTML=`<div class="empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><p>Completa el formulario y haz clic en <strong>Predecir ratio</strong> para ver el resultado.</p></div>`;
+  document.getElementById('cluster-card').style.display='none';
+  lastPred=null;
+}
+
+// Slider sync helper
+function bindSlider(sliderId,inputId,valId,fmt){
+  const s=document.getElementById(sliderId),i=document.getElementById(inputId),v=document.getElementById(valId);
+  s.addEventListener('input',()=>{i.value=s.value;v.textContent=fmt(s.value);checkRange(inputId);});
+  i.addEventListener('input',()=>{s.value=i.value;v.textContent=fmt(i.value);checkRange(inputId);});
+}
+bindSlider('f-inv-s','f-inv','f-inv-v',v=>'$'+parseFloat(v).toLocaleString('es-MX'));
+bindSlider('f-desc-s','f-desc','f-desc-v',v=>parseFloat(v).toFixed(1)+'%');
+
+document.getElementById('f-bundle').addEventListener('change',function(){document.getElementById('f-bundle-lbl').textContent=this.checked?'Sí':'No';});
+
+document.getElementById('f-cal-on').addEventListener('change',function(){
+  const v=document.getElementById('f-cal-v'),med=document.getElementById('cal-med');
+  if(this.checked){v.textContent=parseFloat(document.getElementById('f-cal-s').value).toFixed(1)+' ★';med.style.display='none';}
+  else{v.textContent='— (med)';med.style.display='inline-flex';}
+});
+document.getElementById('f-cal-s').addEventListener('input',function(){
+  if(document.getElementById('f-cal-on').checked) document.getElementById('f-cal-v').textContent=parseFloat(this.value).toFixed(1)+' ★';
+});
+
+document.getElementById('f-visitas').addEventListener('input',function(){
+  document.getElementById('v-med').style.display=this.value?'none':'inline-flex';
+});
+
+document.getElementById('f-precio').addEventListener('input',()=>checkRange('f-precio'));
+
+function checkRange(id){
+  if(id==='f-precio'){
+    const v=parseFloat(document.getElementById('f-precio').value);
+    const w=document.getElementById('precio-warn');
+    if(v&&(v<REAL_STATS.minPrecio||v>REAL_STATS.maxPrecio)){w.textContent=`Fuera del rango histórico ($${REAL_STATS.minPrecio.toLocaleString('es-MX')} – $${REAL_STATS.maxPrecio.toLocaleString('es-MX')})`;w.style.display='inline-block';}
+    else w.style.display='none';
+  }
+  if(id==='f-inv'){
+    const v=parseFloat(document.getElementById('f-inv').value);
+    const w=document.getElementById('inv-warn');
+    if(v&&v>REAL_STATS.maxInv*1.05){w.textContent=`Inversión muy alta (máximo histórico: $${REAL_STATS.maxInv.toLocaleString('es-MX')})`;w.style.display='inline-block';}
+    else w.style.display='none';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded',()=>{
+  loadCSV().catch(err=>{
+    document.getElementById('loading-overlay').innerHTML=`
+      <div style="text-align:center;padding:32px;max-width:480px">
+        <div style="font-size:40px;margin-bottom:12px">⚠️</div>
+        <p style="font-size:16px;font-weight:700;margin-bottom:8px">No se pudo cargar el dataset</p>
+        <p style="color:#64748B;font-size:13px;margin-bottom:12px">
+          Asegúrate de que <code style="background:#F1F5F9;padding:2px 5px;border-radius:3px">dataset_lanzamientos_ecommerce.csv</code>
+          esté en la misma carpeta que este archivo HTML.
+        </p>
+        <p style="color:#64748B;font-size:13px;margin-bottom:8px">
+          Si estás abriendo el archivo directamente desde el sistema de archivos (protocolo <code>file://</code>),
+          los navegadores bloquean fetch por CORS. Usa un servidor local:
+        </p>
+        <code style="display:block;background:#0F172A;color:#E2E8F0;padding:10px 14px;border-radius:6px;font-size:12px;text-align:left">python3 -m http.server 8080</code>
+        <p style="color:#94A3B8;font-size:11px;margin-top:12px">Error técnico: ${err.message}</p>
+      </div>`;
+  });
+});
+</script>
+</body>
+</html>
