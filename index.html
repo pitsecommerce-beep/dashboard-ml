@@ -212,7 +212,7 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;hei
           <label>Precio (MXN)
             <span class="help">Rango histórico: $200 – $19,998. Impacto del 2.7% en el modelo.</span>
           </label>
-          <input type="number" id="f-precio" min="0" step="50" placeholder="ej: 1,765 (mediana)">
+          <input type="number" id="f-precio" min="0" step="50" placeholder="ej: 1,765">
           <div id="precio-warn" class="wtag" style="display:none"></div>
         </div>
 
@@ -230,7 +230,7 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;hei
 
         <div class="fgroup">
           <label>Descuento de lanzamiento (%)
-            <span class="help">Segundo factor: 14.6% de peso. La mediana del dataset es 13.4%. Los clusters exitosos usan 13-18%.</span>
+            <span class="help">Segundo factor: 14.6% de peso. Los clusters exitosos usan entre 13% y 18%.</span>
           </label>
           <div class="srow" style="margin-bottom:6px">
             <input type="range" id="f-desc-s" min="0" max="50" step="0.5" value="13">
@@ -257,37 +257,31 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;hei
           <label>Forecast (unidades esperadas) <span class="req">*</span>
             <span class="help">Unidades que esperas vender en semanas 1-4. El ratio se mide contra este número. Mediana histórica: 1,061 u.</span>
           </label>
-          <input type="number" id="f-forecast" min="1" step="10" placeholder="ej: 1,061 (mediana)">
+          <input type="number" id="f-forecast" min="1" step="10" placeholder="ej: 1,000">
           <div id="forecast-warn" class="wtag" style="display:none"></div>
         </div>
 
         <div class="fgroup">
           <label>Visitas a la página (opcional)
-            <span class="help">Tercer factor: 12.8% de peso. Si no tienes el dato pre-lanzamiento, se usa la mediana histórica.</span>
+            <span class="help">Tercer factor: 12.8% de peso.</span>
           </label>
-          <input type="number" id="f-visitas" min="0" step="100" placeholder="Vacío = mediana histórica">
-          <div id="v-med" class="mtag" style="display:inline-flex">
-            <svg width="8" height="8" viewBox="0 0 8 8" fill="var(--teal)"><circle cx="4" cy="4" r="4"/></svg>
-            mediana: 33,787 visitas
-          </div>
+          <input type="number" id="f-visitas" min="0" step="100" placeholder="Opcional">
+          <div id="v-med" class="mtag" style="display:none"></div>
         </div>
 
         <div class="fgroup">
           <label>Calificación promedio semana 4 (opcional)
-            <span class="help">Cuarto factor: 10.8% de peso. Rango 1.0 a 5.0. Si no tienes el dato, se usa la mediana (3.5 ★).</span>
+            <span class="help">Cuarto factor: 10.8% de peso. Rango 1.0 a 5.0.</span>
           </label>
           <div class="srow">
             <input type="range" id="f-cal-s" min="1" max="5" step="0.1" value="3.5">
-            <span class="sval" id="f-cal-v">— (med)</span>
+            <span class="sval" id="f-cal-v">—</span>
           </div>
           <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
             <input type="checkbox" id="f-cal-on" style="width:auto;flex-shrink:0">
             <label for="f-cal-on" style="font-size:12px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);margin-bottom:0">Especificar calificación</label>
           </div>
-          <div id="cal-med" class="mtag">
-            <svg width="8" height="8" viewBox="0 0 8 8" fill="var(--teal)"><circle cx="4" cy="4" r="4"/></svg>
-            mediana: 3.5 ★
-          </div>
+          <div id="cal-med" class="mtag" style="display:none"></div>
         </div>
 
         <button class="btn-predict" onclick="predict()">
@@ -754,7 +748,7 @@ function resetForm(){
   document.getElementById('f-bundle').checked=false;document.getElementById('f-bundle-lbl').textContent='No';
   document.getElementById('f-forecast').value='';
   document.getElementById('f-visitas').value='';document.getElementById('v-med').style.display='inline-flex';
-  document.getElementById('f-cal-on').checked=false;document.getElementById('f-cal-s').value=3.5;document.getElementById('f-cal-v').textContent='— (med)';document.getElementById('cal-med').style.display='inline-flex';
+  document.getElementById('f-cal-on').checked=false;document.getElementById('f-cal-s').value=3.5;document.getElementById('f-cal-v').textContent='—';document.getElementById('cal-med').style.display='none';
   ['precio-warn','inv-warn','forecast-warn'].forEach(id=>document.getElementById(id).style.display='none');
   document.getElementById('result-body').innerHTML=`<div class="empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><p>Completa el formulario y haz clic en <strong>Predecir ratio</strong> para ver el resultado.</p></div>`;
   document.getElementById('cluster-card').style.display='none';
@@ -775,7 +769,7 @@ document.getElementById('f-bundle').addEventListener('change',function(){documen
 document.getElementById('f-cal-on').addEventListener('change',function(){
   const v=document.getElementById('f-cal-v'),med=document.getElementById('cal-med');
   if(this.checked){v.textContent=parseFloat(document.getElementById('f-cal-s').value).toFixed(1)+' ★';med.style.display='none';}
-  else{v.textContent='— (med)';med.style.display='inline-flex';}
+  else{v.textContent='—';med.style.display='none';}
 });
 document.getElementById('f-cal-s').addEventListener('input',function(){
   if(document.getElementById('f-cal-on').checked) document.getElementById('f-cal-v').textContent=parseFloat(this.value).toFixed(1)+' ★';
