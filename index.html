@@ -532,17 +532,34 @@ function filterSimilar(inp, level=0) {
   const dpMargin = level===0?0.05:level===1?0.10:0.25;
   d = d.filter(r=>r.descuento_lanzamiento_pct!==null && Math.abs(r.descuento_lanzamiento_pct - descD) <= dpMargin);
 
+  // Visitas (3rd most important: 12.8%) — relax at level 2+
+  if (level < 2) {
+    const visitas = inp.visitas || 33787;
+    const vpct = level===0 ? 0.4 : 0.8;
+    d = d.filter(r=>r.visitas_pagina_total!==null && r.visitas_pagina_total>=visitas*(1-vpct) && r.visitas_pagina_total<=visitas*(1+vpct));
+  }
+
+  // Calificación (4th most important: 10.8%) — relax at level 2+
+  if (level < 2) {
+    const calif = inp.calif || 3.5;
+    const calMargin = level===0 ? 0.5 : 1.0;
+    d = d.filter(r=>r.calificacion_promedio_semana4!==null && Math.abs(r.calificacion_promedio_semana4 - calif) <= calMargin);
+  }
+
   return d;
 }
 
 function weightedMean(similar, inp) {
   if (!similar.length) return null;
   let tw=0, ws=0;
-  const descD = inp.inv/100;
+  const visitas = inp.visitas || 33787;
+  const calif   = inp.calif   || 3.5;
   similar.forEach(r=>{
     const di = inp.inv>0 ? Math.abs((r.inversion_publicidad_mxn||0)-inp.inv)/(inp.inv+1) : 0;
     const dd = Math.abs((r.descuento_lanzamiento_pct||0)-(inp.desc/100))/(inp.desc/100+0.01);
-    const w = 1/(1+di+dd);
+    const dv = Math.abs((r.visitas_pagina_total||33787)-visitas)/(visitas+1);
+    const dc = Math.abs((r.calificacion_promedio_semana4||3.5)-calif)/5;
+    const w = 1/(1+di+dd+dv+dc);
     ws += r._ratio*w; tw += w;
   });
   return ws/tw;
